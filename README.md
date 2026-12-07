@@ -24,11 +24,9 @@ A small 2D pixel-art online RPG, written in **C++20** from scratch:
 - nine weapon paths, loot in five rarities, crafting, a gacha shrine and a player market
 - every bit of pixel art is drawn in code, with no image files: the banner up top is made from the game's own sprites and font
 
-### 🔥 Streak
+### 🌊 My year, in waves
 
-<p align="center">
-  <img src="https://streak-stats.demolab.com?user=YvannukaOuch&background=1D1236&border=4E3016&stroke=4E3016&ring=F8D868&fire=E2B03C&currStreakNum=FFF6B8&sideNums=F2E6C8&currStreakLabel=F8D868&sideLabels=D8C49C&dates=8F80B8" alt="YvannukaOuch's contribution streak" />
-</p>
+<img src="https://raw.githubusercontent.com/YvannukaOuch/YvannukaOuch/output/nami.svg" width="100%" alt="My contributions over the last year, drawn as windows onto Hokusai's Great Wave: days with contributions show the print in colour, quiet days in grey. Redrawn every day." />
 
 <!--
 Links (remove the arrows around a line to show it, and put your own address in):
