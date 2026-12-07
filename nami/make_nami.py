@@ -5,7 +5,8 @@ Every day is a square cut out of the print. Days with contributions show it at f
 quiet days only as a faint ghost, so the busier the year, the more of the wave comes through.
 The year is split into two stacked halves, which gives the grid nearly the print's own shape.
 A brutalist frame with Japanese lettering: "草ではなく、波。" - not grass (as Japanese developers
-call the contribution squares), but waves.
+call the contribution squares), but waves. It moves (CSS only, see CSS below): the print sweeps
+in, and a band of colour washes across it every few seconds while the coloured days bob.
 
 Runs every day in GitHub Actions (.github/workflows/nami.yml) with the standard library only.
 The lettering (as outlines) and the print come from assets.json, so the SVG loads nothing.
@@ -167,27 +168,35 @@ def draw(user, weeks, assets, today):
     b.append(t.text('zen', '貢献記録', 20, 600, 39, anchor='middle', tracking=6))
     b.append(t.text('zen', kanji_number(today.year) + '年', 20, 1146, 39, anchor='end', tracking=4))
 
-    # the grid: one window per day onto the print, stronger where there were contributions
-    cells = {lvl: [] for lvl in range(5)}
-    today_cell = None
+    # the grid: one window per day onto the print. Columns line up across the two halves, so the
+    # animation works column by column: the ghost sweeps in, then a band of colour washes through.
+    cols, active, today_cell = {}, [], None
     for wi, week in enumerate(weeks):
-        x0, y0 = (GRID_X + wi * PITCH, GRID_Y) if wi < TOP_WEEKS else (GRID_X + (wi - TOP_WEEKS) * PITCH, LOW_Y)
+        col = wi if wi < TOP_WEEKS else wi - TOP_WEEKS
+        x0, y0 = GRID_X + col * PITCH, GRID_Y if wi < TOP_WEEKS else LOW_Y
         for date, wd, n, lvl in week:
-            cells[lvl].append((x0, y0 + wd * PITCH))
+            p = (x0, y0 + wd * PITCH)
+            cols.setdefault(col, []).append(p)
+            if lvl:
+                active.append((p, lvl, col))
             if date == today:
-                today_cell = (x0, y0 + wd * PITCH)
+                today_cell = p
     rects = lambda pts: ''.join(f'M{x} {y}h{CELL}v{CELL}h-{CELL}z' for x, y in pts)
-    clips = ''.join(f'<clipPath id="l{lvl}"><path d="{rects(pts)}"/></clipPath>' for lvl, pts in cells.items() if pts)
-    all_cells = [p for pts in cells.values() for p in pts]
-    b.append(f'<path fill="#fbf6ea" d="{rects(all_cells)}"/>')
-    for lvl, pts in cells.items():
-        if pts:
-            grey = ' filter="url(#grey)"' if lvl == 0 else ''
-            b.append(f'<use href="#wave" clip-path="url(#l{lvl})" opacity="{LEVEL_OPACITY[lvl]}"{grey}/>')
-    b.append(f'<path fill="none" stroke="{INK}" stroke-width="1.5" d="{rects([p for lvl in range(1, 5) for p in cells[lvl]])}"/>')
+    clips = ''.join(f'<clipPath id="c{c}"><path d="{rects(pts)}"/></clipPath>' for c, pts in cols.items())
+    clips += ''.join(f'<clipPath id="a{i}"><rect x="{x}" y="{y}" width="{CELL}" height="{CELL}"/></clipPath>'
+                     for i, ((x, y), _, _) in enumerate(active))
+    for c, pts in sorted(cols.items()):  # quiet days: the print in grey, and the colour wash
+        b.append(f'<g class="in" style="animation-delay:{intro_delay(c):.2f}s"><path fill="#fbf6ea" d="{rects(pts)}"/>'
+                 f'<use href="#wave" clip-path="url(#c{c})" opacity="{LEVEL_OPACITY[0]}" filter="url(#grey)"/>'
+                 f'<use class="wash" href="#wave" clip-path="url(#c{c})" opacity="0" style="animation-delay:{wash_delay(c):.2f}s"/></g>')
+    for i, ((x, y), lvl, c) in enumerate(active):  # days with contributions: in colour; they pop in, then bob in the wash
+        b.append(f'<g class="pop" style="animation-delay:{intro_delay(c) + 0.25:.2f}s">'
+                 f'<g class="bob" style="animation-delay:{wash_delay(c):.2f}s">'
+                 f'<g clip-path="url(#a{i})"><use href="#wave" opacity="{LEVEL_OPACITY[lvl]}"/></g>'
+                 f'<rect x="{x}" y="{y}" width="{CELL}" height="{CELL}" fill="none" stroke="{INK}" stroke-width="1.5"/></g></g>')
     if today_cell:
-        b.append(f'<rect x="{today_cell[0] - 2}" y="{today_cell[1] - 2}" width="{CELL + 4}" height="{CELL + 4}" fill="none" '
-                 f'stroke="{VERMILION}" stroke-width="3"/>')
+        b.append(f'<rect class="beacon" x="{today_cell[0] - 2}" y="{today_cell[1] - 2}" width="{CELL + 4}" height="{CELL + 4}" '
+                 f'fill="none" stroke="{VERMILION}" stroke-width="3"/>')
     # month names where a month begins, weekday names on the left
     last_x = {GRID_Y: -99, LOW_Y: -99}
     for wi, week in enumerate(weeks):
@@ -205,7 +214,7 @@ def draw(user, weeks, assets, today):
 
     # the right panel: the line, the numbers, the seal and the credit
     b.append(t.text('dela', '草ではなく、', 40, 862, 118))
-    b.append(t.text('dela', '波。', 118, 858, 250, fill=VERMILION))
+    b.append(f'<g class="rock">{t.text("dela", "波。", 118, 858, 250, fill=VERMILION)}</g>')
     stats = [('総貢献数', str(total), ''), ('最長連続', str(longest), '日'), ('現在の連続', str(current), '日')]
     y = 302
     for label, value, unit in stats:
@@ -214,9 +223,9 @@ def draw(user, weeks, assets, today):
         if unit:
             b.append(t.text('zen', unit, 20, 870 + t.width('dela', value, 46), y + 50))
         y += 84
-    b.append(f'<rect x="1066" y="{H - 168}" width="76" height="76" fill="{VERMILION}"/>')
-    b.append(f'<rect x="1071" y="{H - 163}" width="66" height="66" fill="none" stroke="{PAPER}" stroke-width="2.5"/>')
-    b.append(t.text('mincho', '創', 50, 1104, H - 112, fill=PAPER, anchor='middle'))
+    b.append(f'<g class="stamp"><rect x="1066" y="{H - 168}" width="76" height="76" fill="{VERMILION}"/>'
+             f'<rect x="1071" y="{H - 163}" width="66" height="66" fill="none" stroke="{PAPER}" stroke-width="2.5"/>'
+             + t.text('mincho', '創', 50, 1104, H - 112, fill=PAPER, anchor='middle') + '</g>')
     b.append(t.vertical('mincho', '葛飾北斎', 17, 1150, 76, fill=GREY))
     b.append(t.vertical('mincho', '神奈川沖浪裏', 17, 1126, 76, fill=GREY))
 
@@ -244,7 +253,37 @@ def draw(user, weeks, assets, today):
             '<filter id="grey" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/></filter>'
             f'{clips}{t.defs()}</defs>')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" '
-            f'aria-label="{label}"><title>{label}</title>{defs}{"".join(b)}</svg>\n')
+            f'aria-label="{label}"><title>{label}</title><style>{CSS}</style>{defs}{"".join(b)}</svg>\n')
+
+
+# The motion. On load the grey print sweeps in column by column, the days with contributions pop in
+# and the seal is stamped. Then, every WASH_EVERY seconds, a band of the print's real colour washes
+# across the grey and the coloured days bob as it passes, like boats on the swell. Today's square
+# pulses and the big 波 rocks. Viewers who ask for reduced motion get the finished still.
+WASH_EVERY = 8
+
+
+def intro_delay(col):
+    return 0.15 + col * 0.06
+
+
+def wash_delay(col):
+    return 2.6 + col * 0.08
+
+
+CSS = ('.in{animation:in .5s ease-out both}@keyframes in{from{opacity:0}}'
+       f'.wash{{animation:wash {WASH_EVERY}s ease-in-out infinite}}'
+       '@keyframes wash{0%{opacity:0}3%{opacity:.92}11%{opacity:0}100%{opacity:0}}'
+       '.pop{transform-box:fill-box;transform-origin:50% 50%;animation:pop .45s ease-out both}'
+       '@keyframes pop{0%{transform:scale(0)}70%{transform:scale(1.18)}100%{transform:scale(1)}}'
+       f'.bob{{animation:bob {WASH_EVERY}s ease-in-out infinite}}'
+       '@keyframes bob{0%,9%,100%{transform:translateY(0)}3%{transform:translateY(-4px)}}'
+       '.beacon{animation:beacon 1.4s ease-in-out infinite}@keyframes beacon{50%{opacity:.15}}'
+       '.rock{transform-box:fill-box;transform-origin:20% 95%;animation:rock 4.2s ease-in-out infinite}'
+       '@keyframes rock{0%,100%{transform:rotate(-2.5deg)}50%{transform:rotate(2.5deg)}}'
+       '.stamp{transform-box:fill-box;transform-origin:50% 50%;animation:stamp .45s cubic-bezier(.2,1.6,.4,1) 2.2s both}'
+       '@keyframes stamp{from{opacity:0;transform:scale(1.9) rotate(-14deg)}}'
+       '@media (prefers-reduced-motion:reduce){*{animation:none!important}}')
 
 
 def main():
