@@ -11,9 +11,7 @@
 
 ### 🧰 What I work with
 
-<p align="center">
-  <img src="https://skillicons.dev/icons?i=react,ts,tailwind,vite,dotnet,cs,postgres,docker,linux,cpp,cmake,git&perline=12" alt="React, TypeScript, Tailwind CSS, Vite, .NET, C#, PostgreSQL, Docker, Linux, C++, CMake, Git" />
-</p>
+<img src="assets/stack.svg" width="100%" alt="My tech stack, sliding from right to left. Languages and frameworks: Python, Java, Spring, C#, .NET, Blazor, TypeScript, React, Tailwind, Vite, C++, CMake. AI, data and cloud: PyTorch, TensorFlow, scikit-learn, NumPy, pandas, Hugging Face, Tokenizers, LM Studio, ComfyUI, Oracle, SQL Server (SSMS), PostgreSQL, AWS, Docker, Linux, Git, Architecture." />
 
 ### 🎮 Building now: Guildhall
 
